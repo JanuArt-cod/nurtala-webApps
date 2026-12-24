@@ -1,0 +1,548 @@
+/* Transisi route Inertia: fade + translateY ringan (bukan slide horizontal) */
+.nurtala-page-enter-active {
+  transition: opacity var(--motion-normal) var(--ease-enter),
+              transform var(--motion-normal) var(--ease-enter);
+}
+.nurtala-page-leave-active {
+  transition: opacity var(--motion-fast) var(--ease-exit),
+              transform var(--motion-fast) var(--ease-exit);
+}
+.nurtala-page-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.nurtala-page-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* Transisi lebih halus untuk Quran Reader */
+.nurtala-reader-enter-active,
+.nurtala-reader-leave-active {
+  transition: opacity var(--motion-fast) var(--ease-simple);
+}
+.nurtala-reader-enter-from,
+.nurtala-reader-leave-to {
+  opacity: 0;
+}
+
+/* Hero Banner cross-fade */
+.hero-fade-enter-active,
+.hero-fade-leave-active {
+  transition: opacity var(--motion-carousel) var(--ease-enter);
+}
+.hero-fade-enter-from,
+.hero-fade-leave-to {
+  opacity: 0;
+}
+
+/* Scroll reveal: fallback default tetap terlihat */
+.reveal-item {
+  opacity: 1;
+  transform: none;
+}
+.js-reveal-ready .reveal-item:not(.is-visible) {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.js-reveal-ready .reveal-item.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity var(--motion-emphasis) var(--ease-enter),
+              transform var(--motion-emphasis) var(--ease-enter);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+/* Interaksi kartu & tombol */
+.interactive-card {
+  transition: transform var(--motion-fast) var(--ease-enter),
+              box-shadow var(--motion-fast) var(--ease-enter),
+              border-color var(--motion-fast) var(--ease-simple);
+}
+@media (hover: hover) and (pointer: fine) {
+  .interactive-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+.interactive-card:active {
+  transform: scale(0.985);
+}
+
+/* Feedback hitungan tasbih */
+@keyframes tasbih-pulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.tasbih-number-pulse {
+  animation: tasbih-pulse var(--motion-instant) var(--ease-enter);
+}
+
+/* Skeleton loading */
+@keyframes nurtala-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, #e7efe9 25%, #f3f6f4 50%, #e7efe9 75%);
+  background-size: 200% 100%;
+  animation: nurtala-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .js-reveal-ready .reveal-item:not(.is-visible) {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .nurtala-page-enter-from,
+  .nurtala-page-leave-to {
+    transform: none !important;
+  }
+}
+/* Tasbih Digital micro-interactions (MOTION_DESIGN_SPEC.md §3.8) */
+@keyframes tasbih-ripple-expand {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes tasbih-count-pulse {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tasbih-ring-glow {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.tasbih-ripple {
+  animation: tasbih-ripple-expand 420ms var(--ease-enter) forwards;
+  will-change: transform, opacity;
+}
+
+.tasbih-count-pulse {
+  animation: tasbih-count-pulse var(--motion-instant) var(--ease-simple);
+  will-change: transform;
+}
+
+.tasbih-round-glow {
+  animation: tasbih-ring-glow 550ms var(--ease-enter) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tasbih-ripple,
+  .tasbih-count-pulse,
+  .tasbih-round-glow {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Waktu Salat & Kalender Imsakiyah Ramadhan (GPU-friendly, hormati reduced motion) */
+@keyframes worship-float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+}
+
+@keyframes worship-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes worship-beacon {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes worship-tile-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes worship-icon-bounce {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.worship-float {
+  animation: worship-float 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.worship-twinkle {
+  animation: worship-twinkle 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.worship-beacon {
+  animation: worship-beacon 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.worship-tile-pop {
+  animation: worship-tile-pop 340ms var(--ease-enter) both;
+  animation-delay: calc(var(--tile-idx, 0) * 18ms);
+  will-change: transform, opacity;
+}
+
+.worship-icon-active {
+  animation: worship-icon-bounce 260ms var(--ease-enter);
+}
+
+.worship-bar-fill {
+  transition: width 600ms var(--ease-enter);
+}
+
+.worship-swap-enter-active {
+  transition: opacity var(--motion-normal) var(--ease-enter),
+              transform var(--motion-normal) var(--ease-enter);
+}
+.worship-swap-leave-active {
+  transition: opacity 150ms var(--ease-exit),
+              transform 150ms var(--ease-exit);
+}
+.worship-swap-enter-from {
+  opacity: 0;
+  transform: translateY(8px) scale(0.99);
+}
+.worship-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.99);
+}
+
+.worship-pop-enter-active {
+  transition: opacity 180ms var(--ease-enter),
+              transform 180ms var(--ease-enter);
+}
+.worship-pop-leave-active {
+  transition: opacity 130ms var(--ease-exit),
+              transform 130ms var(--ease-exit);
+}
+.worship-pop-enter-from,
+.worship-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .worship-float,
+  .worship-twinkle,
+  .worship-beacon,
+  .worship-tile-pop,
+  .worship-icon-active {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .worship-bar-fill,
+  .worship-swap-enter-active,
+  .worship-swap-leave-active,
+  .worship-pop-enter-active,
+  .worship-pop-leave-active {
+    transition: none !important;
+  }
+  .worship-swap-enter-from,
+  .worship-swap-leave-to,
+  .worship-pop-enter-from,
+  .worship-pop-leave-to {
+    transform: none !important;
+  }
+}
+
+/* Ibadah Harian micro-interactions & ambient motion (MOTION_DESIGN_SPEC.md) */
+@keyframes worship-float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes worship-pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes worship-dot-glow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.32);
+    opacity: 0.55;
+  }
+}
+
+@keyframes worship-shimmer-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes worship-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.worship-float {
+  animation: worship-float-slow 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.worship-pulse-ring {
+  animation: worship-pulse-ring 2.6s var(--ease-enter) infinite;
+  will-change: transform, opacity;
+}
+
+.worship-dot-live {
+  animation: worship-dot-glow 1.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.worship-bar-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.worship-bar-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 100%
+  );
+  animation: worship-shimmer-bar 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.worship-stagger-item {
+  animation: worship-card-in var(--motion-normal) var(--ease-enter) both;
+  animation-delay: var(--worship-delay, 0ms);
+}
+
+.worship-hover-card {
+  transition:
+    transform var(--motion-fast) var(--ease-enter),
+    box-shadow var(--motion-fast) var(--ease-enter),
+    border-color var(--motion-fast) var(--ease-simple);
+}
+
+.worship-hover-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.worship-hover-card:active {
+  transform: scale(0.985);
+}
+
+/* Transisi pindah daftar <-> detail doa (gaya pembaca Al-Qur'an) */
+.worship-view-enter-active,
+.worship-view-leave-active {
+  transition:
+    opacity var(--motion-fast) var(--ease-simple),
+    transform var(--motion-normal) var(--ease-enter);
+}
+
+.worship-view-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.worship-view-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* Animasi spin pelan ikon refresh saat loading */
+.worship-spin-once {
+  transition: transform 360ms var(--ease-enter);
+}
+
+.group:hover .worship-spin-once {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .worship-float,
+  .worship-pulse-ring,
+  .worship-dot-live,
+  .worship-bar-shimmer::after,
+  .worship-stagger-item {
+    animation: none !important;
+  }
+
+  .worship-hover-card,
+  .worship-spin-once,
+  .worship-view-enter-active,
+  .worship-view-leave-active {
+    transition: none !important;
+  }
+}
+
+/* === HOME_REVAMP_MOTION_START === */
+@keyframes nrFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes nrPulseDot {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.45);
+        opacity: 0.45;
+    }
+}
+
+@keyframes nrShimmer {
+    0% {
+        background-position: -200% 0;
+    }
+    100% {
+        background-position: 200% 0;
+    }
+}
+
+.nr-reveal {
+    animation: nrFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nr-reveal-1 { animation-delay: 0.04s; }
+.nr-reveal-2 { animation-delay: 0.09s; }
+.nr-reveal-3 { animation-delay: 0.14s; }
+.nr-reveal-4 { animation-delay: 0.19s; }
+
+.nr-card-lift {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.nr-card-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(7, 91, 72, 0.09);
+}
+.nr-card-lift:active {
+    transform: translateY(0) scale(0.985);
+}
+
+.nr-pulse-dot {
+    animation: nrPulseDot 1.8s ease-in-out infinite;
+}
+
+.nr-shimmer {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 25%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0.08) 75%);
+    background-size: 200% 100%;
+    animation: nrShimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nr-reveal,
+    .nr-reveal-1,
+    .nr-reveal-2,
+    .nr-reveal-3,
+    .nr-reveal-4,
+    .nr-pulse-dot,
+    .nr-shimmer {
+        animation: none !important;
+    }
+    .nr-card-lift {
+        transition: none !important;
+    }
+    .nr-card-lift:hover,
+    .nr-card-lift:active {
+        transform: none !important;
+    }
+}
+/* === HOME_REVAMP_MOTION_END === */

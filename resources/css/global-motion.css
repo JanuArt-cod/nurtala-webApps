@@ -1,0 +1,88 @@
+/* Global Ambient & Micro-Motion — NURTALA
+ * File aditif: tidak menimpa rules tokens.css, base.css, maupun motion.css.
+ * Hanya menganimasikan transform/opacity (zero horizontal overflow & GPU-friendly).
+ */
+
+@keyframes nr-logo-breathe {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.045);
+    }
+}
+
+@keyframes nr-gentle-bob {
+    0%,
+    100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(0, -3px, 0);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Napas sangat lembut pada logo brand di header & beranda */
+    header img[src="/favicon.svg"],
+    main img[src="/favicon.svg"] {
+        animation: nr-logo-breathe 4.4s ease-in-out infinite;
+        will-change: transform;
+    }
+
+    /* Pastikan logo di dalam overlay loading tetap DIAM (hanya cincin emas yang berputar) */
+    [aria-busy="true"] img[src="/favicon.svg"] {
+        animation: none !important;
+    }
+
+    /* Gelombang halus pada kotak ikon pintasan di Beranda (hitbox tautan tetap diam) */
+    section[aria-label="Menu cepat"] .grid > a > span:first-child {
+        animation: nr-gentle-bob 4.2s ease-in-out infinite;
+        will-change: transform;
+    }
+    section[aria-label="Menu cepat"] .grid > a:nth-child(2) > span:first-child {
+        animation-delay: 0.35s;
+    }
+    section[aria-label="Menu cepat"] .grid > a:nth-child(3) > span:first-child {
+        animation-delay: 0.7s;
+    }
+    section[aria-label="Menu cepat"] .grid > a:nth-child(4) > span:first-child {
+        animation-delay: 1.05s;
+    }
+    section[aria-label="Menu cepat"] .grid > a:nth-child(5) > span:first-child {
+        animation-delay: 1.4s;
+    }
+    section[aria-label="Menu cepat"] .grid > a:nth-child(6) > span:first-child {
+        animation-delay: 1.75s;
+    }
+
+    /* Micro-feedback lembut saat disentuh/hover di semua halaman */
+    :where(a, button) {
+        transition:
+            transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 160ms ease-out;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        :where(.nurtala-card):not(.interactive-card):not(.nr-card-lift):hover {
+            transform: translate3d(0, -2px, 0);
+            transition:
+                transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        section[aria-label="Menu cepat"] .grid > a:hover > span:first-child {
+            animation-play-state: paused;
+            transform: scale(1.08);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    header img[src="/favicon.svg"],
+    main img[src="/favicon.svg"],
+    section[aria-label="Menu cepat"] .grid > a > span:first-child {
+        animation: none !important;
+        transform: none !important;
+    }
+}

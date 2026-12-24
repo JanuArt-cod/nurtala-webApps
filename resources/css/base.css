@@ -1,0 +1,159 @@
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #app {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  html {
+    font-family: var(--font-ui);
+    color: var(--color-text-primary);
+    background-color: var(--color-brand-background);
+    -webkit-text-size-adjust: 100%;
+    /* Zoom browser tetap aktif; clip hanya pengaman tambahan */
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    line-height: 1.5;
+  }
+
+  img,
+  picture,
+  video,
+  canvas,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  a,
+  span,
+  li {
+    overflow-wrap: break-word;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-gold);
+    outline-offset: 2px;
+  }
+}
+
+.grid-child,
+.flex-child,
+.nurtala-card,
+.page-content {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Teks Arab RTL murni — jangan ubah/transform isi string */
+.arabic-text {
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font-arabic);
+  line-height: 2.15;
+  unicode-bidi: isolate;
+}
+
+.has-bottom-nav {
+  padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 1rem);
+}
+
+.curved-sheet {
+  background-color: var(--color-brand-background);
+  border-top-left-radius: var(--radius-xl);
+  border-top-right-radius: var(--radius-xl);
+}
+
+/* Editorial rich text untuk HTML hasil sanitasi server-side (tanpa dependency @tailwindcss/typography) */
+.dakwah-rich-text {
+  color: var(--color-text-primary);
+  font-size: 0.9375rem;
+  line-height: 1.78;
+  overflow-wrap: break-word;
+}
+
+.dakwah-rich-text > * + * {
+  margin-top: 0.95rem;
+}
+
+.dakwah-rich-text h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-brand-emerald);
+  line-height: 1.35;
+  margin-top: 1.5rem;
+}
+
+.dakwah-rich-text h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  line-height: 1.4;
+  margin-top: 1.25rem;
+}
+
+.dakwah-rich-text h4 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.dakwah-rich-text ul,
+.dakwah-rich-text ol {
+  padding-inline-start: 1.35rem;
+}
+
+.dakwah-rich-text ul {
+  list-style-type: disc;
+}
+
+.dakwah-rich-text ol {
+  list-style-type: decimal;
+}
+
+.dakwah-rich-text li + li {
+  margin-top: 0.35rem;
+}
+
+.dakwah-rich-text blockquote {
+  border-inline-start: 3px solid var(--color-brand-gold);
+  padding: 0.65rem 1rem;
+  background-color: #fdfbf4;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--color-text-muted);
+}
+
+.dakwah-rich-text a {
+  color: var(--color-brand-emerald);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dakwah-rich-text code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  background-color: var(--color-surface-sage);
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.35rem;
+  word-break: break-word;
+}

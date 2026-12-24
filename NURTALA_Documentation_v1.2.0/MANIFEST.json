@@ -1,0 +1,222 @@
+{
+  "package": "NURTALA_Documentation_v1.2.0",
+  "version": "1.2.0",
+  "generated_date": "2026-12-19",
+  "markdown_document_count": 31,
+  "total_file_count": 40,
+  "provided_ui_reference_images": 7,
+  "overview_contact_sheet_images": 1,
+  "files": [
+    {
+      "path": "API_INTEGRATION_SPEC.md",
+      "size_bytes": 8579,
+      "sha256": "22856111376bfc2438c9028b8c10c7049f9ec0ae47c9be926839534b77a90150"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "size_bytes": 8704,
+      "sha256": "d6bff35429268d561e563c9672e78eeafe0c98da42926de3fc7a36f1259fccf4"
+    },
+    {
+      "path": "BRAND_GUIDELINES.md",
+      "size_bytes": 13302,
+      "sha256": "3fd26c56c120155bc1306428b69a38da71134d5faccde5894620596337073289"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "size_bytes": 3827,
+      "sha256": "baadce4e2f235ba30beac07810c1aeff2cda41d3dc10139adb8d10014ec67413"
+    },
+    {
+      "path": "CONTENT_GOVERNANCE_SPEC.md",
+      "size_bytes": 3296,
+      "sha256": "e688626fcb8a41751632acc67ea85aa295786dad34422d4d8c14ed0669dcaf28"
+    },
+    {
+      "path": "DATA_SOURCE_SPEC.md",
+      "size_bytes": 7172,
+      "sha256": "028b6effe909ef6bec1c2fbb4596e0a5c0907411e5538468ec9fb343ae6462dd"
+    },
+    {
+      "path": "DECISIONS.md",
+      "size_bytes": 7603,
+      "sha256": "3dc2fa043fb305225a8bf230c5490c2839ff26a1daa1bdd3a7bdac91c329e9a6"
+    },
+    {
+      "path": "ERD.md",
+      "size_bytes": 8767,
+      "sha256": "0d14716d901f291863d7d204248d7aa948008637378cef94e9ce045ebd136f01"
+    },
+    {
+      "path": "EXTERNAL_REFERENCES.md",
+      "size_bytes": 4333,
+      "sha256": "acba974ad38c2698ef670d27e813053d21edeb794a60835a29fc50719d38888e"
+    },
+    {
+      "path": "FEATURES.md",
+      "size_bytes": 6680,
+      "sha256": "99f42c085ec7015469522c5c79738c78e31ed9135f4adc8c5f6538560ede1a46"
+    },
+    {
+      "path": "GEMINI_GUIDE.md",
+      "size_bytes": 7787,
+      "sha256": "0e8f8d89daea6a60e80181701f9156a1761e3ca6e044b784b0f32b4a4b5ce180"
+    },
+    {
+      "path": "GLOSSARY.md",
+      "size_bytes": 3798,
+      "sha256": "0cdcaa613b93ec12879020a04cf4f4e6a82346fa92be3efc6921687f7a2ce556"
+    },
+    {
+      "path": "HOME_BANNER_MANAGEMENT_SPEC.md",
+      "size_bytes": 7160,
+      "sha256": "95e517aad22b9dcf02f6a732e22f8175063ffae1c2b433bef8d6ec08503e7835"
+    },
+    {
+      "path": "MOTION_DESIGN_SPEC.md",
+      "size_bytes": 8602,
+      "sha256": "da68afbc3847d9a55b5e7b96782f283a53c0d7edff553023e11aa1ee2cbbab88"
+    },
+    {
+      "path": "PRD.md",
+      "size_bytes": 14502,
+      "sha256": "3d5cbd508945e7a902764b0c02e8e1795fa1f22c5de066737f2d7987ef1aa69c"
+    },
+    {
+      "path": "PRODUCT_DOCUMENTATION.md",
+      "size_bytes": 8685,
+      "sha256": "99e6f5c7fb0fb2df973740a77e7529aee343f2f529c3066914a399d741354d5f"
+    },
+    {
+      "path": "PROGRESS.md",
+      "size_bytes": 4538,
+      "sha256": "73667f7ebaae923fc83dac7740ca8b60f77bb720d85d468debb88e43438bddf5"
+    },
+    {
+      "path": "PWA_OFFLINE_SPEC.md",
+      "size_bytes": 4565,
+      "sha256": "ff8a578626477c9024678cf3914f9ceb26ae4d85f20c98c0d828e154cdd7093f"
+    },
+    {
+      "path": "QURAN_DATA_VALIDATION_SPEC.md",
+      "size_bytes": 4623,
+      "sha256": "c64eb14e134d6ddd1961c457917afe9a9e61e7f435b51799c5d2805f59629a8c"
+    },
+    {
+      "path": "README.md",
+      "size_bytes": 6404,
+      "sha256": "7a2b5767b78f5f6f0a686bcf727e793eb26658bb22a05cf3cfb2ead71901ffea"
+    },
+    {
+      "path": "RELEASE_CHECKLIST.md",
+      "size_bytes": 5458,
+      "sha256": "aa822ea3e8dbc19aec70fc93b181f6d58acd5bd2f5d355e4c8b59f1e75008fe9"
+    },
+    {
+      "path": "RESPONSIVE_LAYOUT_SPEC.md",
+      "size_bytes": 8320,
+      "sha256": "6f0b2f1c95e6bc5b05b72662c899bb0dc1802ba70592bb9bd47a011168ec4eee"
+    },
+    {
+      "path": "ROADMAP.md",
+      "size_bytes": 4040,
+      "sha256": "df3195ac36fb712cac6e4ea4004ee86781e3f117b65a7bf589f36241316a264e"
+    },
+    {
+      "path": "SECURITY_SPEC.md",
+      "size_bytes": 4947,
+      "sha256": "13e0f6a9023fcaf46379e82e327419f63e48727c40aad8a8465ac8a9b6229201"
+    },
+    {
+      "path": "SEO_SPEC.md",
+      "size_bytes": 3729,
+      "sha256": "20da0232239244dbd4c2b3fb23e6859bbddff94457118363c872cc0012fd70a6"
+    },
+    {
+      "path": "SKILL.md",
+      "size_bytes": 41448,
+      "sha256": "684dc6d727fa1703e612c9f9de776acdf64503bf5142cb8c5c22d87ccee709a5"
+    },
+    {
+      "path": "TESTING_STRATEGY.md",
+      "size_bytes": 5222,
+      "sha256": "d193ac42da2867dcd252115e61c17177548714fdc3c9eae8708b3e3a86047b22"
+    },
+    {
+      "path": "UI_REFERENCE_SPEC.md",
+      "size_bytes": 11573,
+      "sha256": "7b63d86eacead0567f395bfd03a3f6bbb855bdd752db5dec40e5fdfcd52bdbd4"
+    },
+    {
+      "path": "UI_UX_SPEC.md",
+      "size_bytes": 8977,
+      "sha256": "f7592ec0ebfec9100a75a12e9b9c312b5e62fdc5f529d1abf0fedc9fa5f90985"
+    },
+    {
+      "path": "USER_FLOWS.md",
+      "size_bytes": 8511,
+      "sha256": "000bc0ba33e3fe501a3211e3021b49b23b0f8d66f8036d81352dca4251508899"
+    },
+    {
+      "path": "references/ui/00-reference-overview.jpg",
+      "size_bytes": 149831,
+      "sha256": "867a37b83de33731d98eb2bb633551241aad4f2acc8210a933176270cb648729",
+      "width": 1120,
+      "height": 1020
+    },
+    {
+      "path": "references/ui/01-home-mobile.png",
+      "size_bytes": 269809,
+      "sha256": "7a4059d13cc1536e3ae6e4b5f83b4cdadeda918cc520c4690ebdc0cd90f4438a",
+      "width": 438,
+      "height": 1321
+    },
+    {
+      "path": "references/ui/02-quran-reader-mobile.png",
+      "size_bytes": 174076,
+      "sha256": "61fb30fc7e1642a9f164694f36701db63d80255813119808f8805c4ae986f4d0",
+      "width": 438,
+      "height": 1779
+    },
+    {
+      "path": "references/ui/03-learning-mobile.png",
+      "size_bytes": 108270,
+      "sha256": "be273290944b419cdfbf853eef26137cbadd5d859ed6d33329798fe3525e24e9",
+      "width": 438,
+      "height": 1034
+    },
+    {
+      "path": "references/ui/04-dakwah-mobile.webp",
+      "size_bytes": 35330,
+      "sha256": "68b98b7a82cef226e7c9848275f81e25c32232badf318de71bd714ae2cdc243a",
+      "width": 390,
+      "height": 1071
+    },
+    {
+      "path": "references/ui/05-worship-mobile.webp",
+      "size_bytes": 37486,
+      "sha256": "de9f8517bf748290ced602bd49dadde1fd6f34d9a523d0f275bb090fd3dd38da",
+      "width": 438,
+      "height": 1051
+    },
+    {
+      "path": "references/ui/06-tasbih-mobile.webp",
+      "size_bytes": 12820,
+      "sha256": "cefb345b04729a1df9f94290608b063a77cbefa9c20cf734da9157f2fbc267d4",
+      "width": 390,
+      "height": 884
+    },
+    {
+      "path": "references/ui/07-admin-dashboard-desktop.png",
+      "size_bytes": 157508,
+      "sha256": "ed46fa88a3ac8a0ccf0e7d17d3896ab36621d817b3c7e6a491889391b92f782e",
+      "width": 1280,
+      "height": 1024
+    },
+    {
+      "path": "references/ui/README.md",
+      "size_bytes": 828,
+      "sha256": "4c9e354dc49f15348a73a1057f59f53dea59381c641d6a747b029bad96bba9cb"
+    }
+  ]
+}

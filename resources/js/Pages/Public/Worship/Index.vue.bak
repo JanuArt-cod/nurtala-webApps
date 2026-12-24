@@ -1,0 +1,987 @@
+<script setup>
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import PublicLayout from '@/Layouts/PublicLayout.vue';
+import AppIcon from '@/Components/Common/AppIcon.vue';
+import RegionPickerModal from '@/Components/Worship/RegionPickerModal.vue';
+import WorshipDuaSection from '@/Components/Worship/WorshipDuaSection.vue';
+import WorshipImsakiyahSection from '@/Components/Worship/WorshipImsakiyahSection.vue';
+import { ROUTES } from '@/Config/routes';
+import { useOnlineStatus } from '@/Composables/useOnlineStatus';
+import { useScrollReveal } from '@/Composables/useScrollReveal';
+import {
+    HIJRI_OFFSET_OPTIONS,
+    MONTH_OPTIONS_ID,
+    PRIMARY_PRAYER_FIELDS,
+    SECONDARY_PRAYER_FIELDS,
+    WORSHIP_ENDPOINTS,
+    buildYearOptions,
+    clampHijriOffset,
+    fetchWorshipData,
+    formatCountdown,
+    formatEstimatedHijriDate,
+    formatIndonesianDate,
+    formatRetrievedAt,
+    getLocalDateKey,
+    getMonthAdjacent,
+    resolveNextPrayerState,
+} from '@/Services/worship/worshipUtils';
+import {
+    clearWorshipPrefs,
+    loadWorshipPrefs,
+    saveWorshipPrefs,
+} from '@/Services/indexeddb/worshipStorage';
+
+const props = defineProps({
+    policy: {
+        type: Object,
+        default: () => ({
+            content_cache_allowed: false,
+            offline_allowed: false,
+            attribution: { name: 'EQuran.id', url: 'https://equran.id' },
+        }),
+    },
+    defaultPeriod: {
+        type: Object,
+        default: () => ({
+            month: new Date().getMonth() + 1,
+            year: new Date().getFullYear(),
+        }),
+    },
+    meta: { type: Object, required: true },
+});
+
+const { isOnline } = useOnlineStatus();
+useScrollReveal();
+
+// State jam perangkat (real-time tiap detik)
+const now = ref(new Date());
+let clockTimer = null;
+
+// State preferensi tersimpan di browser (hanya wilayah & offset Hijriah)
+const prefsLoaded = ref(false);
+const selectedRegion = ref(null);
+const imsakiyahRegion = ref(null);
+const hijriOffsetDays = ref(0);
+const storageNotice = ref('');
+
+// State visibilitas panel Waktu Salat & Imsak (tersembunyi secara default)
+const showSchedulePanel = ref(false);
+const showMonthlySchedule = ref(false);
+
+// State modal pemilihan wilayah
+const regionModalOpen = ref(false);
+const prayerProvincesCache = ref([]);
+
+// State periode jadwal yang sedang dilihat di panel
+const initialDeviceDate = new Date();
+const selectedMonth = ref(initialDeviceDate.getMonth() + 1 || props.defaultPeriod.month);
+const selectedYear = ref(initialDeviceDate.getFullYear() || props.defaultPeriod.year);
+
+// State data jadwal salat
+const loadingSchedule = ref(false);
+const scheduleError = ref(null);
+const retryCountdown = ref(0);
+const prayerData = ref(null);
+const todayMonthData = ref(null);
+
+let abortController = null;
+let retryTimer = null;
+
+const deviceMonth = computed(() => now.value.getMonth() + 1);
+const deviceYear = computed(() => now.value.getFullYear());
+const todayKey = computed(() => getLocalDateKey(now.value));
+const isViewingCurrentMonth = computed(
+    () => selectedMonth.value === deviceMonth.value && selectedYear.value === deviceYear.value,
+);
+
+const yearOptions = computed(() => buildYearOptions(deviceYear.value));
+const canGoPrevMonth = computed(() => Boolean(getMonthAdjacent(selectedMonth.value, selectedYear.value, -1)));
+const canGoNextMonth = computed(() => Boolean(getMonthAdjacent(selectedMonth.value, selectedYear.value, 1)));
+
+const formattedTodayGregorian = computed(() => formatIndonesianDate(now.value));
+const estimatedHijri = computed(() => formatEstimatedHijriDate(now.value, hijriOffsetDays.value));
+
+const nextPrayer = computed(() => {
+    const days = todayMonthData.value?.days;
+    return resolveNextPrayerState(Array.isArray(days) ? days : [], now.value);
+});
+
+const activeCountdownText = computed(() => {
+    if (nextPrayer.value.remainingSeconds === null) return '--:--:--';
+    return formatCountdown(nextPrayer.value.remainingSeconds);
+});
+
+const activePrayerToday = computed(() => {
+    const days = Array.isArray(todayMonthData.value?.days) ? todayMonthData.value.days : [];
+    return days.find((item) => item?.date === todayKey.value) || null;
+});
+
+const viewedDays = computed(() => (Array.isArray(prayerData.value?.days) ? prayerData.value.days : []));
+
+const formattedRetrieved = computed(() => formatRetrievedAt(prayerData.value?.source?.retrieved_at));
+
+const activeMonthLabel = computed(
+    () =>
+        prayerData.value?.month_name ||
+        MONTH_OPTIONS_ID.find((m) => m.value === selectedMonth.value)?.label ||
+        String(selectedMonth.value),
+);
+
+const countdownStatusTitle = computed(() => {
+    if (!selectedRegion.value) return 'Pilih wilayah terlebih dahulu';
+    if (loadingSchedule.value && !todayMonthData.value) return 'Memuat waktu salat...';
+    if (nextPrayer.value.status === 'upcoming' || nextPrayer.value.status === 'tomorrow') {
+        return `Menuju ${nextPrayer.value.label}`;
+    }
+    if (nextPrayer.value.status === 'all_passed') {
+        return 'Seluruh waktu hari ini telah berlalu';
+    }
+    if (scheduleError.value && !todayMonthData.value) {
+        return 'Jadwal belum dapat dimuat';
+    }
+    return 'Jadwal hari ini belum tersedia';
+});
+
+const timezoneReminderText = computed(() => {
+    if (!selectedRegion.value?.regency) {
+        return 'Hitung mundur mengikuti jam perangkat Anda. Pilih wilayah agar zona waktu dan jadwal salat sesuai lokasi Anda.';
+    }
+    return `Hitung mundur mengikuti jam perangkat Anda. Pastikan zona waktu perangkat sesuai dengan ${selectedRegion.value.regency}.`;
+});
+
+function startClock() {
+    clearInterval(clockTimer);
+    clockTimer = setInterval(() => {
+        now.value = new Date();
+    }, 1000);
+}
+
+function startRetryCountdown(seconds) {
+    clearInterval(retryTimer);
+    retryCountdown.value = seconds;
+    retryTimer = setInterval(() => {
+        retryCountdown.value -= 1;
+        if (retryCountdown.value <= 0) {
+            clearInterval(retryTimer);
+            retryTimer = null;
+        }
+    }, 1000);
+}
+
+function toggleSchedulePanel() {
+    showSchedulePanel.value = !showSchedulePanel.value;
+}
+
+function matchesPeriod(data, month, year, region) {
+    if (!data || !region) return false;
+    return (
+        data.province === region.province &&
+        data.regency === region.regency &&
+        Number(data.month) === Number(month) &&
+        Number(data.year) === Number(year)
+    );
+}
+
+async function fetchPrayerSchedule(region, month = selectedMonth.value, year = selectedYear.value) {
+    if (!region?.province || !region?.regency) return;
+
+    if (!isOnline.value) {
+        scheduleError.value = {
+            message: 'Anda sedang offline. Sambungkan internet untuk memuat jadwal salat.',
+            retryable: true,
+        };
+        return;
+    }
+
+    abortController?.abort();
+    abortController = new AbortController();
+    loadingSchedule.value = true;
+    scheduleError.value = null;
+
+    const result = await fetchWorshipData(
+        WORSHIP_ENDPOINTS.prayerSchedule,
+        {
+            provinsi: region.province,
+            kabkota: region.regency,
+            bulan: month,
+            tahun: year,
+        },
+        { signal: abortController.signal },
+    );
+
+    if (result.aborted) return;
+    loadingSchedule.value = false;
+
+    if (!result.ok) {
+        scheduleError.value = result.error;
+        if (result.error?.retryAfterSeconds) {
+            startRetryCountdown(result.error.retryAfterSeconds);
+        }
+        return;
+    }
+
+    prayerData.value = result.data;
+
+    if (Number(month) === deviceMonth.value && Number(year) === deviceYear.value) {
+        todayMonthData.value = result.data;
+    }
+}
+
+async function handleRegionSelected(region) {
+    const isDifferentRegion =
+        !selectedRegion.value ||
+        selectedRegion.value.province !== region.province ||
+        selectedRegion.value.regency !== region.regency;
+
+    selectedRegion.value = { ...region };
+    storageNotice.value = '';
+
+    if (isDifferentRegion) {
+        prayerData.value = null;
+        todayMonthData.value = null;
+        showMonthlySchedule.value = false;
+    }
+
+    selectedMonth.value = deviceMonth.value;
+    selectedYear.value = deviceYear.value;
+
+    try {
+        await saveWorshipPrefs({ prayer_region: { ...region } });
+    } catch {
+        storageNotice.value = 'Wilayah diterapkan untuk sesi ini, namun belum berhasil disimpan di browser.';
+    }
+
+    await fetchPrayerSchedule(selectedRegion.value, selectedMonth.value, selectedYear.value);
+}
+
+async function handleImsakiyahRegionChanged(region) {
+    imsakiyahRegion.value = { ...region };
+    storageNotice.value = '';
+    try {
+        await saveWorshipPrefs({ imsakiyah_region: { ...region } });
+    } catch {
+        storageNotice.value = 'Wilayah imsakiyah dipakai untuk sesi ini, namun belum berhasil disimpan di browser.';
+    }
+}
+
+async function handleHijriOffsetChange(offset) {
+    const safeOffset = clampHijriOffset(offset);
+    hijriOffsetDays.value = safeOffset;
+    storageNotice.value = '';
+    try {
+        await saveWorshipPrefs({ hijri_offset_days: safeOffset });
+    } catch {
+        storageNotice.value = 'Penyesuaian tanggal Hijriah diterapkan sementara, belum berhasil disimpan di browser.';
+    }
+}
+
+async function handleResetPrefs() {
+    abortController?.abort();
+    selectedRegion.value = null;
+    imsakiyahRegion.value = null;
+    hijriOffsetDays.value = 0;
+    prayerData.value = null;
+    todayMonthData.value = null;
+    scheduleError.value = null;
+    showMonthlySchedule.value = false;
+    storageNotice.value = '';
+
+    try {
+        await clearWorshipPrefs();
+    } catch {
+        storageNotice.value = 'Pilihan wilayah dikosongkan pada halaman ini.';
+    }
+}
+
+function stepMonth(delta) {
+    const adjacent = getMonthAdjacent(selectedMonth.value, selectedYear.value, delta);
+    if (!adjacent || !selectedRegion.value) return;
+    selectedMonth.value = adjacent.month;
+    selectedYear.value = adjacent.year;
+    fetchPrayerSchedule(selectedRegion.value, adjacent.month, adjacent.year);
+}
+
+function handlePeriodSelectChange() {
+    if (!selectedRegion.value) return;
+    fetchPrayerSchedule(selectedRegion.value, selectedMonth.value, selectedYear.value);
+}
+
+function returnToCurrentMonth() {
+    selectedMonth.value = deviceMonth.value;
+    selectedYear.value = deviceYear.value;
+    if (!selectedRegion.value) return;
+
+    if (matchesPeriod(todayMonthData.value, deviceMonth.value, deviceYear.value, selectedRegion.value)) {
+        prayerData.value = todayMonthData.value;
+        scheduleError.value = null;
+        return;
+    }
+
+    fetchPrayerSchedule(selectedRegion.value, deviceMonth.value, deviceYear.value);
+}
+
+// Perbarui jadwal otomatis jika tanggal melewati pergantian bulan saat tab tetap terbuka
+watch([deviceMonth, deviceYear], ([nextMonth, nextYear], [prevMonth, prevYear]) => {
+    if (!selectedRegion.value) return;
+    if (nextMonth !== prevMonth || nextYear !== prevYear) {
+        if (!matchesPeriod(todayMonthData.value, nextMonth, nextYear, selectedRegion.value)) {
+            if (isViewingCurrentMonth.value) {
+                selectedMonth.value = nextMonth;
+                selectedYear.value = nextYear;
+            }
+            fetchPrayerSchedule(selectedRegion.value, nextMonth, nextYear);
+        }
+    }
+});
+
+// Muat ulang otomatis saat koneksi kembali bila data belum pernah termuat
+watch(isOnline, (online) => {
+    if (online && selectedRegion.value && !prayerData.value && !loadingSchedule.value) {
+        fetchPrayerSchedule(selectedRegion.value, selectedMonth.value, selectedYear.value);
+    }
+});
+
+onMounted(async () => {
+    startClock();
+    try {
+        const prefs = await loadWorshipPrefs();
+        selectedRegion.value = prefs.prayer_region;
+        imsakiyahRegion.value = prefs.imsakiyah_region;
+        hijriOffsetDays.value = clampHijriOffset(prefs.hijri_offset_days);
+    } catch {
+        storageNotice.value = 'Preferensi tersimpan di browser belum dapat dibaca saat ini.';
+    } finally {
+        prefsLoaded.value = true;
+    }
+
+    if (selectedRegion.value) {
+        await fetchPrayerSchedule(selectedRegion.value, selectedMonth.value, selectedYear.value);
+    }
+});
+
+onUnmounted(() => {
+    clearInterval(clockTimer);
+    clearInterval(retryTimer);
+    abortController?.abort();
+});
+</script>
+
+<template>
+    <Head>
+        <title>{{ meta.title }}</title>
+        <meta name="description" :content="meta.description" />
+        <link rel="canonical" :href="meta.canonical" />
+    </Head>
+
+    <PublicLayout>
+        <!-- Header emerald + Hero/Sorotan menuju halaman Dakwah -->
+        <section class="bg-gradient-to-br from-emerald-brand to-teal-brand text-warm-white pt-4 pb-10 lg:pt-7 lg:pb-12">
+            <div class="mx-auto max-w-[1200px] px-4 lg:px-6 space-y-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-gold-brand">
+                            Ibadah Harian
+                        </p>
+                        <h1 class="text-lg sm:text-xl lg:text-2xl font-bold leading-snug">
+                            Ibadah &amp; Doa
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Hero / Sorotan Klik -> Halaman Dakwah -->
+                <Link
+                    :href="ROUTES.dakwah"
+                    class="nurtala-card interactive-card group block rounded-[var(--radius-lg)] bg-dark-brand/90 border border-white/15 p-4 sm:p-5 lg:p-6 shadow-lg focus-visible:outline-2 focus-visible:outline-gold-brand focus-visible:outline-offset-2"
+                    aria-label="Sorotan Dakwah Digital: buka halaman Dakwah"
+                >
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-5 min-w-0">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-11 h-11 rounded-2xl bg-gold-brand/20 text-gold-brand flex items-center justify-center shrink-0">
+                                <AppIcon name="scroll" :size="22" />
+                            </span>
+                            <div class="min-w-0 space-y-1">
+                                <span class="inline-block rounded-full bg-gold-brand/20 text-gold-brand text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5">
+                                    Sorotan
+                                </span>
+                                <h2 class="text-base sm:text-lg lg:text-xl font-bold text-warm-white leading-snug">
+                                    Dakwah &amp; Inspirasi Islam
+                                </h2>
+                                <p class="text-xs sm:text-sm text-warm-white/80 leading-relaxed max-w-2xl">
+                                    Baca artikel, hadis dengan rujukan jelas, dan informasi kajian pilihan untuk menemani keseharian Anda.
+                                </p>
+                            </div>
+                        </div>
+
+                        <span class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-gold-brand text-dark-brand text-xs sm:text-sm font-semibold shrink-0 self-start sm:self-center">
+                            <span>Buka Dakwah</span>
+                            <AppIcon
+                                name="chevron-right"
+                                :size="16"
+                                class="transition-transform duration-150 group-hover:translate-x-0.5"
+                            />
+                        </span>
+                    </div>
+                </Link>
+            </div>
+        </section>
+
+        <!-- Permukaan Konten Utama -->
+        <div class="curved-sheet -mt-6 px-4 lg:px-6 pt-6 pb-8">
+            <div class="mx-auto max-w-[1200px] space-y-4 lg:space-y-5 min-w-0">
+                <!-- Pemberitahuan ringan bila penyimpanan browser bermasalah -->
+                <p
+                    v-if="storageNotice"
+                    role="status"
+                    class="rounded-[var(--radius-sm)] bg-[#FDF3DC] text-[#7A5812] border border-gold-brand/35 px-3.5 py-2.5 text-xs leading-relaxed"
+                >
+                    {{ storageNotice }}
+                </p>
+
+                <!-- 1. Card Jam Hitung Mundur (klik untuk buka/tutup Card Waktu Salat & Imsak) -->
+                <section
+                    class="reveal-item nurtala-card rounded-[var(--radius-lg)] bg-gradient-to-br from-dark-brand via-[#143931] to-emerald-brand text-warm-white border border-white/10 shadow-[var(--shadow-card)] overflow-hidden min-w-0"
+                    aria-label="Hitung mundur waktu salat"
+                >
+                    <!-- Bar Wilayah (terpisah dari tombol toggle agar tidak terjadi nested button) -->
+                    <div class="px-4 sm:px-5 pt-4 pb-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-8 h-8 rounded-full bg-white/10 text-gold-brand flex items-center justify-center shrink-0">
+                                <AppIcon name="compass" :size="16" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] uppercase tracking-wider text-warm-white/65 font-semibold">
+                                    Wilayah Jadwal
+                                </p>
+                                <p class="text-xs sm:text-sm font-semibold text-warm-white break-words leading-tight">
+                                    {{
+                                        selectedRegion
+                                            ? `${selectedRegion.regency}, ${selectedRegion.province}`
+                                            : prefsLoaded
+                                              ? 'Belum dipilih'
+                                              : 'Memuat preferensi...'
+                                    }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/12 hover:bg-white/20 text-warm-white border border-white/15 transition-colors shrink-0 cursor-pointer"
+                            @click="regionModalOpen = true"
+                        >
+                            {{ selectedRegion ? 'Ganti Wilayah' : 'Pilih Wilayah' }}
+                        </button>
+                    </div>
+
+                    <!-- Area Klik Utama Card Jam Hitung Mundur -->
+                    <button
+                        type="button"
+                        class="w-full text-left px-4 sm:px-5 py-4 sm:py-5 hover:bg-white/[0.04] active:bg-white/[0.07] transition-colors cursor-pointer space-y-3 focus-visible:outline-2 focus-visible:outline-gold-brand focus-visible:outline-offset-[-2px]"
+                        :aria-expanded="showSchedulePanel"
+                        aria-controls="waktu-salat-imsak-panel"
+                        @click="toggleSchedulePanel"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0 space-y-0.5">
+                                <p class="text-xs font-medium text-warm-white/85">
+                                    {{ formattedTodayGregorian }}
+                                </p>
+                                <p v-if="estimatedHijri" class="text-[11px] text-gold-brand flex flex-wrap items-center gap-1.5">
+                                    <span>{{ estimatedHijri.formatted }}</span>
+                                    <span class="rounded-full bg-gold-brand/20 text-gold-brand text-[10px] font-semibold px-2 py-0.5">
+                                        Perkiraan
+                                    </span>
+                                </p>
+                            </div>
+
+                            <span
+                                v-if="nextPrayer.time"
+                                class="rounded-full bg-gold-brand/20 border border-gold-brand/35 text-gold-brand px-3 py-1 text-xs font-bold tabular-nums shrink-0"
+                            >
+                                {{ nextPrayer.label }} · {{ nextPrayer.time }}
+                            </span>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <p class="text-xs sm:text-sm font-medium text-warm-white/80">
+                                {{ countdownStatusTitle }}
+                            </p>
+                            <p class="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-gold-brand tabular-nums leading-none">
+                                {{ activeCountdownText }}
+                            </p>
+                            <p class="text-[11px] sm:text-xs text-warm-white/75 leading-relaxed pt-1 max-w-2xl">
+                                {{ timezoneReminderText }}
+                            </p>
+                        </div>
+
+                        <!-- Petunjuk Klik Buka/Tutup Waktu Salat & Imsak -->
+                        <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-warm-white/90">
+                            <span class="inline-flex items-center gap-2">
+                                <AppIcon name="clock" :size="15" class="text-gold-brand" />
+                                <span>
+                                    {{
+                                        showSchedulePanel
+                                            ? 'Sembunyikan Card Waktu Salat & Imsak'
+                                            : 'Ketuk untuk melihat Card Waktu Salat & Imsak'
+                                    }}
+                                </span>
+                            </span>
+                            <AppIcon
+                                name="chevron-right"
+                                :size="16"
+                                class="text-gold-brand transition-transform duration-200 shrink-0"
+                                :class="showSchedulePanel ? '-rotate-90' : 'rotate-90'"
+                            />
+                        </div>
+                    </button>
+                </section>
+
+                <!-- Panel Kondisional: Card Waktu Salat & Imsak (hanya tampil saat card jam diklik) -->
+                <Transition name="worship-panel">
+                    <div
+                        v-if="showSchedulePanel"
+                        id="waktu-salat-imsak-panel"
+                        class="space-y-4 min-w-0"
+                    >
+                        <section
+                            class="nurtala-card bg-white rounded-[var(--radius-lg)] p-4 sm:p-5 border border-black/5 shadow-[var(--shadow-card)] space-y-4 min-w-0"
+                            aria-labelledby="waktu-salat-heading"
+                        >
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-9 h-9 rounded-xl bg-sage-soft text-emerald-brand flex items-center justify-center shrink-0">
+                                        <AppIcon name="clock" :size="19" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <h2 id="waktu-salat-heading" class="text-base font-bold text-ink-primary leading-tight">
+                                            Waktu Salat &amp; Imsak
+                                        </h2>
+                                        <p class="text-[11px] text-ink-muted mt-0.5 break-words">
+                                            {{
+                                                selectedRegion
+                                                    ? `${selectedRegion.regency}, ${selectedRegion.province} · ${activeMonthLabel} ${selectedYear}`
+                                                    : 'Pilih wilayah untuk menampilkan jadwal harian'
+                                            }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="px-3 py-1.5 rounded-full text-xs font-semibold bg-sage-soft text-emerald-brand hover:bg-emerald-brand hover:text-warm-white transition-colors shrink-0 cursor-pointer"
+                                    @click="showSchedulePanel = false"
+                                >
+                                    Tutup
+                                </button>
+                            </div>
+
+                            <!-- Belum Ada Wilayah Dipilih -->
+                            <div
+                                v-if="!selectedRegion"
+                                class="rounded-[var(--radius-md)] bg-sage-soft/55 p-4 space-y-3 text-xs text-ink-muted leading-relaxed"
+                            >
+                                <p>
+                                    Belum ada wilayah yang dipilih. Pilih provinsi dan kabupaten/kota untuk menampilkan jadwal salat dan imsak sesuai lokasi Anda.
+                                </p>
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center px-4 py-2 rounded-full bg-emerald-brand text-warm-white font-semibold hover:bg-teal-brand transition-colors cursor-pointer"
+                                    @click="regionModalOpen = true"
+                                >
+                                    Pilih Wilayah
+                                </button>
+                            </div>
+
+                            <!-- Loading Awal -->
+                            <div v-else-if="loadingSchedule && !prayerData" class="space-y-3" aria-live="polite">
+                                <div class="grid grid-cols-2 min-[420px]:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                                    <div v-for="n in 6" :key="n" class="skeleton h-16 rounded-[var(--radius-sm)]" />
+                                </div>
+                                <div class="skeleton h-10 rounded-[var(--radius-sm)]" />
+                            </div>
+
+                            <!-- Error (tanpa data) -->
+                            <div
+                                v-else-if="scheduleError && !prayerData"
+                                class="rounded-[var(--radius-md)] bg-[#FDECEC] text-[#9B1C1C] p-4 text-xs space-y-2.5"
+                                role="alert"
+                            >
+                                <p class="leading-relaxed">{{ scheduleError.message }}</p>
+                                <button
+                                    v-if="scheduleError.retryable"
+                                    type="button"
+                                    :disabled="retryCountdown > 0"
+                                    class="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white text-[#9B1C1C] font-semibold border border-[#9B1C1C]/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                    @click="fetchPrayerSchedule(selectedRegion, selectedMonth, selectedYear)"
+                                >
+                                    {{ retryCountdown > 0 ? `Coba lagi dalam ${retryCountdown} detik` : 'Coba Lagi' }}
+                                </button>
+                            </div>
+
+                            <!-- Isi Jadwal Waktu Salat & Imsak -->
+                            <template v-else-if="prayerData">
+                                <p
+                                    v-if="scheduleError"
+                                    class="rounded-[var(--radius-sm)] bg-[#FDF3DC] text-[#7A5812] px-3 py-2 text-[11px]"
+                                    role="status"
+                                >
+                                    {{ scheduleError.message }} Menampilkan data terakhir yang sudah termuat di halaman ini.
+                                </p>
+
+                                <!-- Jadwal Hari Ini (Imsak dipisahkan tegas dari Subuh) -->
+                                <div v-if="activePrayerToday" class="space-y-2.5">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <p class="text-xs font-semibold text-ink-primary">
+                                            Jadwal Hari Ini · {{ formatIndonesianDate(activePrayerToday.date) }}
+                                        </p>
+                                        <span
+                                            v-if="nextPrayer.status === 'upcoming'"
+                                            class="text-[11px] font-semibold text-emerald-brand"
+                                        >
+                                            Berikutnya: {{ nextPrayer.label }}
+                                        </span>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 min-[420px]:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                                        <div
+                                            v-for="field in PRIMARY_PRAYER_FIELDS"
+                                            :key="field.key"
+                                            class="rounded-[var(--radius-md)] border p-3 space-y-0.5 min-w-0 transition-colors"
+                                            :class="
+                                                nextPrayer.activeKey === field.key
+                                                    ? 'bg-emerald-brand text-warm-white border-emerald-brand shadow-sm'
+                                                    : 'bg-warm-white text-ink-primary border-black/8'
+                                            "
+                                        >
+                                            <p
+                                                class="text-[11px] font-semibold"
+                                                :class="nextPrayer.activeKey === field.key ? 'text-gold-brand' : 'text-ink-muted'"
+                                            >
+                                                {{ field.label }}
+                                            </p>
+                                            <p class="text-lg font-bold tabular-nums leading-tight">
+                                                {{ activePrayerToday[field.key] }}
+                                            </p>
+                                            <p
+                                                v-if="field.hint"
+                                                class="text-[10px] leading-snug pt-0.5"
+                                                :class="nextPrayer.activeKey === field.key ? 'text-warm-white/80' : 'text-ink-muted'"
+                                            >
+                                                {{ field.hint }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Waktu Tambahan: Terbit & Dhuha -->
+                                    <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+                                        <div
+                                            v-for="field in SECONDARY_PRAYER_FIELDS"
+                                            :key="field.key"
+                                            class="rounded-[var(--radius-sm)] bg-sage-soft/50 border border-black/5 px-3 py-2 flex items-center justify-between gap-2 min-w-0"
+                                        >
+                                            <span class="text-xs font-medium text-ink-muted">{{ field.label }}</span>
+                                            <span class="text-sm font-bold tabular-nums text-ink-primary">
+                                                {{ activePrayerToday[field.key] }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Kontrol Penyesuaian Perkiraan Tanggal Hijriah -->
+                                <div class="rounded-[var(--radius-sm)] bg-warm-white border border-black/8 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold text-ink-primary">
+                                            Penyesuaian Tanggal Hijriah (Perkiraan)
+                                        </p>
+                                        <p class="text-[11px] text-ink-muted">
+                                            {{ estimatedHijri ? `${estimatedHijri.formatted} · ${estimatedHijri.calendarMethod}` : 'Kalender Islam tidak didukung browser ini' }}
+                                        </p>
+                                    </div>
+                                    <div v-if="estimatedHijri" class="flex flex-wrap items-center gap-1">
+                                        <button
+                                            v-for="opt in HIJRI_OFFSET_OPTIONS"
+                                            :key="opt"
+                                            type="button"
+                                            class="min-w-[34px] px-2 py-1 rounded-full text-[11px] font-semibold tabular-nums transition-colors cursor-pointer"
+                                            :class="
+                                                hijriOffsetDays === opt
+                                                    ? 'bg-emerald-brand text-warm-white'
+                                                    : 'bg-white border border-black/10 text-ink-primary hover:bg-sage-soft/60'
+                                            "
+                                            @click="handleHijriOffsetChange(opt)"
+                                        >
+                                            {{ opt > 0 ? `+${opt}` : opt }}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Pemilih Bulan & Tahun + Jadwal Bulanan -->
+                                <div class="space-y-2.5 pt-2 border-t border-black/8">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <p class="text-xs font-semibold text-ink-primary">
+                                            Jadwal Bulanan · {{ activeMonthLabel }} {{ selectedYear }}
+                                        </p>
+                                        <button
+                                            v-if="!isViewingCurrentMonth"
+                                            type="button"
+                                            class="text-[11px] font-semibold text-emerald-brand underline underline-offset-2 cursor-pointer"
+                                            @click="returnToCurrentMonth"
+                                        >
+                                            Kembali ke bulan ini
+                                        </button>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 min-[420px]:grid-cols-2 lg:flex lg:flex-wrap lg:items-center gap-2">
+                                        <select
+                                            v-model.number="selectedMonth"
+                                            aria-label="Pilih bulan jadwal salat"
+                                            class="w-full lg:w-auto min-w-0 rounded-[var(--radius-sm)] border border-black/15 bg-warm-white px-3 py-2 text-xs text-ink-primary focus:border-emerald-brand focus:bg-white focus:outline-none"
+                                            @change="handlePeriodSelectChange"
+                                        >
+                                            <option v-for="m in MONTH_OPTIONS_ID" :key="m.value" :value="m.value">
+                                                {{ m.label }}
+                                            </option>
+                                        </select>
+
+                                        <select
+                                            v-model.number="selectedYear"
+                                            aria-label="Pilih tahun jadwal salat"
+                                            class="w-full lg:w-auto min-w-0 rounded-[var(--radius-sm)] border border-black/15 bg-warm-white px-3 py-2 text-xs text-ink-primary tabular-nums focus:border-emerald-brand focus:bg-white focus:outline-none"
+                                            @change="handlePeriodSelectChange"
+                                        >
+                                            <option v-for="y in yearOptions" :key="y" :value="y">
+                                                {{ y }}
+                                            </option>
+                                        </select>
+
+                                        <div class="min-[420px]:col-span-2 lg:col-auto flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                :disabled="!canGoPrevMonth || loadingSchedule"
+                                                class="px-3 py-2 rounded-full text-xs font-semibold bg-sage-soft/75 text-emerald-brand hover:bg-sage-soft disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                                @click="stepMonth(-1)"
+                                            >
+                                                Bulan Lalu
+                                            </button>
+                                            <button
+                                                type="button"
+                                                :disabled="!canGoNextMonth || loadingSchedule"
+                                                class="px-3 py-2 rounded-full text-xs font-semibold bg-sage-soft/75 text-emerald-brand hover:bg-sage-soft disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                                @click="stepMonth(1)"
+                                            >
+                                                Bulan Berikutnya
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        class="w-full py-2 rounded-full text-xs font-semibold bg-sage-soft/75 text-emerald-brand hover:bg-sage-soft transition-colors cursor-pointer"
+                                        @click="showMonthlySchedule = !showMonthlySchedule"
+                                    >
+                                        {{
+                                            showMonthlySchedule
+                                                ? 'Sembunyikan jadwal satu bulan'
+                                                : `Lihat seluruh jadwal ${activeMonthLabel} (${viewedDays.length} hari)`
+                                        }}
+                                    </button>
+
+                                    <div v-if="showMonthlySchedule && viewedDays.length > 0" class="space-y-2 pt-1">
+                                        <!-- Mobile: Kartu vertikal (tanpa scroll horizontal) -->
+                                        <div class="md:hidden space-y-2">
+                                            <div
+                                                v-for="row in viewedDays"
+                                                :key="row.date"
+                                                class="rounded-[var(--radius-sm)] border p-3 space-y-2"
+                                                :class="
+                                                    row.date === todayKey
+                                                        ? 'bg-sage-soft/65 border-emerald-brand/40'
+                                                        : 'bg-warm-white border-black/8'
+                                                "
+                                            >
+                                                <div class="flex flex-wrap items-center justify-between gap-1">
+                                                    <p class="text-xs font-bold text-ink-primary">
+                                                        {{ row.day_name }}, {{ row.date }}
+                                                    </p>
+                                                    <span
+                                                        v-if="row.date === todayKey"
+                                                        class="rounded-full bg-emerald-brand text-warm-white text-[10px] font-semibold px-2 py-0.5"
+                                                    >
+                                                        Hari Ini
+                                                    </span>
+                                                </div>
+                                                <div class="grid grid-cols-3 gap-1.5 text-center">
+                                                    <div class="rounded bg-white py-1.5 px-1 border border-black/5">
+                                                        <p class="text-[10px] text-ink-muted">Imsak</p>
+                                                        <p class="text-xs font-bold tabular-nums">{{ row.imsak }}</p>
+                                                    </div>
+                                                    <div class="rounded bg-white py-1.5 px-1 border border-black/5">
+                                                        <p class="text-[10px] text-ink-muted">Subuh</p>
+                                                        <p class="text-xs font-bold tabular-nums">{{ row.subuh }}</p>
+                                                    </div>
+                                                    <div class="rounded bg-white py-1.5 px-1 border border-black/5">
+                                                        <p class="text-[10px] text-ink-muted">Dzuhur</p>
+                                                        <p class="text-xs font-bold tabular-nums">{{ row.dzuhur }}</p>
+                                                    </div>
+                                                    <div class="rounded bg-white py-1.5 px-1 border border-black/5">
+                                                        <p class="text-[10px] text-ink-muted">Ashar</p>
+                                                        <p class="text-xs font-bold tabular-nums">{{ row.ashar }}</p>
+                                                    </div>
+                                                    <div class="rounded bg-white py-1.5 px-1 border border-black/5">
+                                                        <p class="text-[10px] text-ink-muted">Maghrib</p>
+                                                        <p class="text-xs font-bold tabular-nums text-emerald-brand">{{ row.maghrib }}</p>
+                                                    </div>
+                                                    <div class="rounded bg-white py-1.5 px-1 border border-black/5">
+                                                        <p class="text-[10px] text-ink-muted">Isya</p>
+                                                        <p class="text-xs font-bold tabular-nums">{{ row.isya }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Tablet / Desktop: Tabel rapi -->
+                                        <div class="hidden md:block rounded-[var(--radius-sm)] border border-black/8 overflow-hidden">
+                                            <table class="w-full text-xs border-collapse">
+                                                <thead class="bg-sage-soft/75 text-emerald-brand">
+                                                    <tr>
+                                                        <th class="py-2 px-2.5 text-left font-semibold">Tanggal</th>
+                                                        <th class="py-2 px-2 text-center font-semibold">Imsak</th>
+                                                        <th class="py-2 px-2 text-center font-semibold">Subuh</th>
+                                                        <th class="py-2 px-2 text-center font-semibold">Dzuhur</th>
+                                                        <th class="py-2 px-2 text-center font-semibold">Ashar</th>
+                                                        <th class="py-2 px-2 text-center font-semibold">Maghrib</th>
+                                                        <th class="py-2 px-2 text-center font-semibold">Isya</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="divide-y divide-black/6 bg-white">
+                                                    <tr
+                                                        v-for="row in viewedDays"
+                                                        :key="row.date"
+                                                        :class="row.date === todayKey ? 'bg-sage-soft/55 font-semibold' : ''"
+                                                    >
+                                                        <td class="py-2 px-2.5">
+                                                            <span>{{ row.day_name }}, {{ row.date }}</span>
+                                                            <span
+                                                                v-if="row.date === todayKey"
+                                                                class="ml-1.5 inline-block rounded-full bg-emerald-brand text-warm-white text-[10px] px-1.5 py-0.5"
+                                                            >
+                                                                Hari Ini
+                                                            </span>
+                                                        </td>
+                                                        <td class="py-2 px-2 text-center tabular-nums">{{ row.imsak }}</td>
+                                                        <td class="py-2 px-2 text-center tabular-nums">{{ row.subuh }}</td>
+                                                        <td class="py-2 px-2 text-center tabular-nums">{{ row.dzuhur }}</td>
+                                                        <td class="py-2 px-2 text-center tabular-nums">{{ row.ashar }}</td>
+                                                        <td class="py-2 px-2 text-center tabular-nums text-emerald-brand font-semibold">{{ row.maghrib }}</td>
+                                                        <td class="py-2 px-2 text-center tabular-nums">{{ row.isya }}</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Atribusi & Reset Preferensi -->
+                                <div class="pt-2 border-t border-black/5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                                    <p class="leading-relaxed">
+                                        Sumber jadwal:
+                                        <a
+                                            :href="prayerData.source?.attribution?.url || policy?.attribution?.url || 'https://equran.id'"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="font-semibold text-emerald-brand underline underline-offset-2"
+                                        >{{ prayerData.source?.attribution?.name || policy?.attribution?.name || 'EQuran.id' }}</a>
+                                        <template v-if="formattedRetrieved"> · Diperbarui {{ formattedRetrieved }}</template>
+                                    </p>
+
+                                    <button
+                                        type="button"
+                                        class="font-semibold text-[#9B1C1C] hover:underline cursor-pointer"
+                                        @click="handleResetPrefs"
+                                    >
+                                        Hapus pilihan wilayah
+                                    </button>
+                                </div>
+                            </template>
+                        </section>
+
+                        <!-- Jadwal Imsakiyah Ramadhan ikut di dalam panel Waktu Salat & Imsak -->
+                        <WorshipImsakiyahSection
+                            :is-online="isOnline"
+                            :saved-region="imsakiyahRegion"
+                            @region-changed="handleImsakiyahRegionChanged"
+                        />
+                    </div>
+                </Transition>
+
+                <!-- Baris Utama Bawah: 2. Kumpulan Doa + 3. Tasbih & Zikir Digital -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start min-w-0">
+                    <div class="lg:col-span-8 min-w-0">
+                        <WorshipDuaSection :is-online="isOnline" />
+                    </div>
+
+                    <!-- 3. Tasbih & Zikir Digital -->
+                    <section
+                        class="reveal-item lg:col-span-4 lg:sticky lg:top-20 nurtala-card rounded-[var(--radius-lg)] bg-gradient-to-br from-emerald-brand to-dark-brand text-warm-white p-4 sm:p-5 border border-white/10 shadow-[var(--shadow-card)] space-y-3.5 min-w-0"
+                        style="--reveal-delay: 120ms"
+                        aria-labelledby="tasbih-cta-heading"
+                    >
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="w-11 h-11 rounded-2xl bg-gold-brand/20 text-gold-brand flex items-center justify-center shrink-0">
+                                <AppIcon name="bead" :size="22" />
+                            </span>
+                            <div class="min-w-0 space-y-1">
+                                <h2 id="tasbih-cta-heading" class="text-base font-bold leading-snug">
+                                    Tasbih &amp; Zikir Digital
+                                </h2>
+                                <p class="text-xs text-warm-white/80 leading-relaxed">
+                                    Mode fokus gelap tanpa gangguan dengan pilihan target zikir, pengatur waktu sesi, dan penyimpanan di perangkat.
+                                </p>
+                            </div>
+                        </div>
+
+                        <Link
+                            :href="ROUTES.tasbih"
+                            class="interactive-card w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-gold-brand text-dark-brand text-sm font-semibold"
+                        >
+                            <span>Buka Tasbih Digital</span>
+                            <AppIcon name="chevron-right" :size="16" />
+                        </Link>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <RegionPickerModal
+            :open="regionModalOpen"
+            title="Pilih Wilayah Jadwal Salat"
+            subtitle="Pilih provinsi dan kabupaten/kota. Pilihan ini hanya disimpan di browser perangkat ini."
+            :provinces-endpoint="WORSHIP_ENDPOINTS.prayerProvinces"
+            :regencies-endpoint="WORSHIP_ENDPOINTS.prayerRegencies"
+            :initial-province="selectedRegion?.province || ''"
+            :initial-regency="selectedRegion?.regency || ''"
+            :cached-provinces="prayerProvincesCache"
+            :is-online="isOnline"
+            @close="regionModalOpen = false"
+            @select="handleRegionSelected"
+            @provinces-loaded="prayerProvincesCache = $event"
+        />
+    </PublicLayout>
+</template>
+
+<style scoped>
+.worship-panel-enter-active {
+    transition: opacity var(--motion-normal) var(--ease-enter),
+                transform var(--motion-normal) var(--ease-enter);
+}
+.worship-panel-leave-active {
+    transition: opacity var(--motion-fast) var(--ease-exit),
+                transform var(--motion-fast) var(--ease-exit);
+}
+.worship-panel-enter-from,
+.worship-panel-leave-to {
+    opacity: 0;
+    transform: translateY(-6px);
+}
+</style>

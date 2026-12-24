@@ -1,0 +1,56 @@
+:root {
+  /* Brand Colors (BRAND_GUIDELINES.md v1.2.0) */
+  --color-brand-emerald: #075b48;
+  --color-brand-teal: #087e78;
+  --color-brand-dark: #142e2a;
+  --color-brand-background: #f8f8f3;
+  --color-brand-gold: #d6ad55;
+
+  /* Text & Surfaces */
+  --color-text-primary: #25312b;
+  --color-text-muted: #55645c;
+  --color-text-on-dark: #f8f8f3;
+  --color-surface-white: #ffffff;
+  --color-surface-sage: #e7efe9;
+  --color-border-subtle: rgba(37, 49, 43, 0.09);
+
+  /* Status Colors */
+  --color-status-success-bg: #e1f5ee;
+  --color-status-success-text: #075b48;
+  --color-status-review-bg: #fdf3dc;
+  --color-status-review-text: #7a5812;
+  --color-status-draft-bg: #eef1ef;
+  --color-status-draft-text: #46534c;
+  --color-status-error-bg: #fdecec;
+  --color-status-error-text: #9b1c1c;
+
+  /* Typography */
+  --font-ui: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-arabic: "Amiri", "Traditional Arabic", serif; /* Wajib verifikasi lisensi & kesesuaian MSI sebelum rilis */
+
+  /* Radii & Elevation */
+  --radius-sm: 0.625rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.375rem;
+  --radius-xl: 1.75rem;
+  --radius-pill: 9999px;
+  --shadow-card: 0 8px 24px -10px rgba(7, 91, 72, 0.10), 0 2px 6px rgba(20, 46, 42, 0.04);
+  --shadow-card-hover: 0 14px 30px -12px rgba(7, 91, 72, 0.16), 0 4px 10px rgba(20, 46, 42, 0.06);
+
+  /* Layout Constraints */
+  --public-max-width: 1200px;
+  --quran-reader-max-width: 780px;
+  --admin-sidebar-width: 248px;
+  --bottom-nav-height: 4.5rem;
+
+  /* Motion Tokens (MOTION_DESIGN_SPEC.md) */
+  --motion-instant: 120ms;
+  --motion-fast: 180ms;
+  --motion-normal: 260ms;
+  --motion-emphasis: 420ms;
+  --motion-carousel: 550ms;
+  --motion-stagger: 55ms;
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-simple: ease-out;
+}
